@@ -42,6 +42,7 @@ import (
 
 	"github.com/longhorn/longhorn-manager/constant"
 	"github.com/longhorn/longhorn-manager/csi/crypto"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/types"
@@ -1710,7 +1711,7 @@ func (m *EngineMonitor) verifyCompletedRebuild(engine *longhorn.Engine, addressR
 }
 
 func (m *EngineMonitor) checkAndApplyRebuildQoS(engine *longhorn.Engine, engineClientProxy engineapi.EngineClientProxy, rebuildStatus map[string]*longhorn.RebuildStatus) error {
-	if !types.IsDataEngineV2(engine.Spec.DataEngine) {
+	if !dataengine.CapabilitiesOf(engine.Spec.DataEngine).RebuildQoS {
 		return nil
 	}
 
@@ -1748,10 +1749,6 @@ func (m *EngineMonitor) checkAndApplyRebuildQoS(engine *longhorn.Engine, engineC
 }
 
 func (m *EngineMonitor) getEffectiveRebuildQoS(engine *longhorn.Engine) (int64, error) {
-	if types.IsDataEngineV1(engine.Spec.DataEngine) {
-		return 0, nil
-	}
-
 	globalQoS, err := m.ds.GetSettingAsIntByDataEngine(types.SettingNameReplicaRebuildingBandwidthLimit, engine.Spec.DataEngine)
 	if err != nil {
 		return 0, err

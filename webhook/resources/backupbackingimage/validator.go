@@ -7,6 +7,7 @@ import (
 
 	admissionregv1 "k8s.io/api/admissionregistration/v1"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/webhook/admission"
@@ -49,7 +50,7 @@ func (bbi *backupBackingImageValidator) Create(request *admission.Request, newOb
 		return werror.NewInvalidError(fmt.Sprintf("failed to get the backing image %v for backup: %v", backingImageName, err), "")
 	}
 	// TODO: support backup for v2 data engine in the future
-	if backingImage != nil && !types.IsDataEngineV1(backingImage.Spec.DataEngine) {
+	if backingImage != nil && !dataengine.CapabilitiesOf(backingImage.Spec.DataEngine).BackupBackingImage {
 		return werror.NewInvalidError(fmt.Sprintf("backing image %v uses %v data engine which doesn't support backup operations", backingImageName, backingImage.Spec.DataEngine), "")
 	}
 

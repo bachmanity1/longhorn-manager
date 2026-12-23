@@ -33,6 +33,7 @@ import (
 	bsutil "github.com/longhorn/backupstore/util"
 
 	"github.com/longhorn/longhorn-manager/constant"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/meta"
@@ -1205,7 +1206,7 @@ func (c *SystemBackupController) BackupBackingImage() (map[string]*longhorn.Back
 	backingImageBackups := make(map[string]*longhorn.BackupBackingImage, len(backingImages))
 	for _, backingImage := range backingImages {
 		// TODO: support backup backing image v2
-		if !types.IsDataEngineV1(backingImage.Spec.DataEngine) {
+		if !dataengine.CapabilitiesOf(backingImage.Spec.DataEngine).BackupBackingImage {
 			continue
 		}
 		backupBackingImage, err := c.createBackingImageBackup(backingImage)

@@ -27,6 +27,7 @@ import (
 	"github.com/longhorn/backupstore"
 
 	"github.com/longhorn/longhorn-manager/constant"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/hookexecutor/snapshothook"
@@ -460,7 +461,7 @@ func (bc *BackupController) reconcile(backupName string) (err error) {
 		}
 
 		// v2 backing image currently doesn't support backup
-		if types.IsDataEngineV1(volume.Spec.DataEngine) {
+		if dataengine.CapabilitiesOf(volume.Spec.DataEngine).BackupBackingImage {
 			if err := bc.backupBackingImage(volume); err != nil {
 				return err
 			}

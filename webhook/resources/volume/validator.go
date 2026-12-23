@@ -24,6 +24,7 @@ import (
 	lhtypes "github.com/longhorn/go-common-libs/types"
 	spdktypes "github.com/longhorn/go-spdk-helper/pkg/spdk/types"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/types"
@@ -179,8 +180,8 @@ func (v *volumeValidator) Create(request *admission.Request, newObj runtime.Obje
 	if volume.Spec.DataSource == "" && volume.Spec.CloneMode != longhorn.CloneModeNone {
 		return werror.NewInvalidError("BUG: CloneMode is non-empty while DataSource is empty", ".spec.cloneMode")
 	}
-	if types.IsDataEngineV1(volume.Spec.DataEngine) && volume.Spec.CloneMode == longhorn.CloneModeLinkedClone {
-		return werror.NewInvalidError(fmt.Sprintf("BUG: v1 data engine does not support clone mode %v", longhorn.CloneModeLinkedClone), ".spec.cloneMode")
+	if volume.Spec.CloneMode == longhorn.CloneModeLinkedClone && !dataengine.CapabilitiesOf(volume.Spec.DataEngine).LinkedClone {
+		return werror.NewInvalidError(fmt.Sprintf("BUG: %v data engine does not support clone mode %v", volume.Spec.DataEngine, longhorn.CloneModeLinkedClone), ".spec.cloneMode")
 	}
 	if volume.Spec.CloneMode == longhorn.CloneModeLinkedClone {
 		if err := v.validateLinkedCloneInstanceManagerVersion(volume); err != nil {
