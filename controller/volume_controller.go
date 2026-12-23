@@ -38,6 +38,7 @@ import (
 
 	"github.com/longhorn/longhorn-manager/constant"
 	"github.com/longhorn/longhorn-manager/csi/crypto"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/scheduler"
@@ -718,10 +719,11 @@ func handleConditionLastTransitionTime(existingStatus, newStatus *longhorn.Volum
 // EvictReplicas do creating one more replica for eviction, if requested
 func (c *VolumeController) EvictReplicas(v *longhorn.Volume,
 	e *longhorn.Engine, rs map[string]*longhorn.Replica, healthyCount int) (err error) {
-	// A local volume keeps its single replica for life: the LV is the data,
-	// and there is no second copy to evict to. Node eviction still propagates
-	// the request to the replica, so surface the stall instead of ignoring it.
-	if types.IsDataEngineLocal(v.Spec.DataEngine) {
+	// Eviction moves a replica by rebuilding it elsewhere, so an engine
+	// without rebuild keeps its replicas for life. Node eviction still
+	// propagates the request to the replica, so surface the stall instead
+	// of ignoring it.
+	if !dataengine.CapabilitiesOf(v.Spec.DataEngine).Rebuild {
 		for _, replica := range rs {
 			if replica.Spec.EvictionRequested {
 				c.eventRecorder.Eventf(v, corev1.EventTypeWarning, constant.EventReasonEvictionFailed,
@@ -3903,10 +3905,10 @@ func hasLocalReplicaOnSameNodeAsEngine(e *longhorn.Engine, rs map[string]*longho
 // It will count all the potentially usable replicas, since some replicas maybe
 // blank or in rebuilding state
 func (c *VolumeController) replenishReplicas(v *longhorn.Volume, e *longhorn.Engine, rs map[string]*longhorn.Replica, hardNodeAffinity string) error {
-	// A local volume never replaces its replica: a replacement would be an
-	// empty LV and the failed one a cleanup candidate. Only the first-time
-	// creation of its single replica passes.
-	if types.IsDataEngineLocal(v.Spec.DataEngine) && len(rs) != 0 {
+	// An engine without rebuild never replaces a replica: the replacement
+	// would start empty and the failed one would become a cleanup candidate.
+	// Only the first-time creation of the replicas passes.
+	if !dataengine.CapabilitiesOf(v.Spec.DataEngine).Rebuild && len(rs) != 0 {
 		return nil
 	}
 

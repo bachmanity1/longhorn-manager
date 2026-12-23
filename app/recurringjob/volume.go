@@ -63,7 +63,7 @@ func startVolumeJobs(job *Job, recurringJob *longhorn.RecurringJob, startJob sta
 	}
 
 	filteredVolumes := []string{}
-	filterVolumesForJob(allowDetached, volumes, &filteredVolumes)
+	filterVolumesForJob(job.task, allowDetached, volumes, &filteredVolumes)
 
 	jobGroups := recurringJob.Spec.Groups
 	for _, jobGroup := range jobGroups {
@@ -71,7 +71,7 @@ func startVolumeJobs(job *Job, recurringJob *longhorn.RecurringJob, startJob sta
 		if err != nil {
 			return err
 		}
-		filterVolumesForJob(allowDetached, volumes, &filteredVolumes)
+		filterVolumesForJob(job.task, allowDetached, volumes, &filteredVolumes)
 	}
 
 	job.logger.Infof("Found %v volumes with recurring job %v", len(filteredVolumes), job.name)

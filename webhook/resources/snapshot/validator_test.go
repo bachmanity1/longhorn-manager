@@ -173,7 +173,7 @@ func TestSnapshotValidatorCreateToleratesMissingVolume(t *testing.T) {
 	assert.Contains(t, err.Error(), "not supported for local data engine")
 }
 
-func TestValidateLocalVolumeSnapshot(t *testing.T) {
+func TestValidateSnapshotSupport(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		dataEngine longhorn.DataEngineType
@@ -185,9 +185,9 @@ func TestValidateLocalVolumeSnapshot(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := &longhorn.Volume{Spec: longhorn.VolumeSpec{DataEngine: tc.dataEngine}}
-			err := validateLocalVolumeSnapshot(v)
+			err := validateSnapshotSupport(v)
 			if (err != nil) != tc.wantErr {
-				t.Fatalf("validateLocalVolumeSnapshot() error = %v, wantErr %v", err, tc.wantErr)
+				t.Fatalf("validateSnapshotSupport() error = %v, wantErr %v", err, tc.wantErr)
 			}
 		})
 	}

@@ -70,7 +70,7 @@ func (v *volumeValidator) Create(request *admission.Request, newObj runtime.Obje
 	if !ok {
 		return werror.NewInvalidError(fmt.Sprintf("%v is not a *longhorn.Volume", newObj), "")
 	}
-	if err := validateLocalVolume(volume); err != nil {
+	if err := validateDataEngineConstraints(volume); err != nil {
 		return err
 	}
 	if err := v.validateProvisioningMode(volume); err != nil {
@@ -290,7 +290,7 @@ func (v *volumeValidator) Update(request *admission.Request, oldObj runtime.Obje
 		return werror.NewInvalidError(fmt.Sprintf("newObj %v is not a longhorn.Volume", newObj), "")
 	}
 
-	if err := validateLocalVolume(newVolume); err != nil {
+	if err := validateDataEngineConstraints(newVolume); err != nil {
 		return err
 	}
 	if err := v.validateProvisioningMode(newVolume); err != nil {
@@ -883,9 +883,28 @@ func validateDataLocalityUpdate(oldVolume *longhorn.Volume, newVolume *longhorn.
 	return nil
 }
 
-// validateLocalVolume enforces the local data engine constraints: one replica,
-// strict-local placement, and none of the features later phases will add.
-func validateLocalVolume(volume *longhorn.Volume) error {
+// validateDataEngineConstraints rejects spec fields that ask for a feature
+// the volume's data engine does not support, and enforces what is mechanical
+// about the local engine: strict-local placement, the one supported frontend,
+// and the provisioning mode other engines must leave empty.
+func validateDataEngineConstraints(volume *longhorn.Volume) error {
+	caps := dataengine.CapabilitiesOf(volume.Spec.DataEngine)
+	if !caps.MultiReplica && volume.Spec.NumberOfReplicas != 1 {
+		return werror.NewInvalidError(fmt.Sprintf("%v data engine volumes must have exactly one replica", volume.Spec.DataEngine), "spec.numberOfReplicas")
+	}
+	if !caps.RWX && (volume.Spec.AccessMode == longhorn.AccessModeReadWriteMany || volume.Spec.Migratable) {
+		return werror.NewInvalidError(fmt.Sprintf("%v data engine volumes do not support shared access or migration", volume.Spec.DataEngine), "spec.accessMode")
+	}
+	if !caps.Encryption && volume.Spec.Encrypted {
+		return werror.NewInvalidError(fmt.Sprintf("%v data engine volumes do not support encryption yet", volume.Spec.DataEngine), "spec.encrypted")
+	}
+	if !caps.BackingImage && volume.Spec.BackingImage != "" {
+		return werror.NewInvalidError(fmt.Sprintf("%v data engine volumes do not support backing images", volume.Spec.DataEngine), "spec.backingImage")
+	}
+	if (!caps.Backup && volume.Spec.FromBackup != "") || (!caps.Clone && volume.Spec.DataSource != "") {
+		return werror.NewInvalidError(fmt.Sprintf("%v data engine volumes do not support restore or clone yet", volume.Spec.DataEngine), "spec.dataEngine")
+	}
+
 	if !types.IsDataEngineLocal(volume.Spec.DataEngine) {
 		// v1 and v2 volumes allocate thin; the field is informational for them
 		// and must not record a mode the engine cannot honor.
@@ -894,23 +913,8 @@ func validateLocalVolume(volume *longhorn.Volume) error {
 		}
 		return nil
 	}
-	if volume.Spec.NumberOfReplicas != 1 {
-		return werror.NewInvalidError("local data engine volumes must have exactly one replica", "spec.numberOfReplicas")
-	}
 	if volume.Spec.DataLocality != longhorn.DataLocalityStrictLocal {
 		return werror.NewInvalidError(fmt.Sprintf("local data engine volumes require %v data locality", longhorn.DataLocalityStrictLocal), "spec.dataLocality")
-	}
-	if volume.Spec.AccessMode == longhorn.AccessModeReadWriteMany || volume.Spec.Migratable {
-		return werror.NewInvalidError("local data engine volumes do not support shared access or migration", "spec.accessMode")
-	}
-	if volume.Spec.Encrypted {
-		return werror.NewInvalidError("local data engine volumes do not support encryption yet", "spec.encrypted")
-	}
-	if volume.Spec.BackingImage != "" {
-		return werror.NewInvalidError("local data engine volumes do not support backing images", "spec.backingImage")
-	}
-	if volume.Spec.FromBackup != "" || volume.Spec.DataSource != "" {
-		return werror.NewInvalidError("local data engine volumes do not support restore or clone yet", "spec.dataEngine")
 	}
 	if volume.Spec.Frontend != "" && volume.Spec.Frontend != longhorn.VolumeFrontendBlockDev {
 		return werror.NewInvalidError(fmt.Sprintf("local data engine volumes only support the %v frontend", longhorn.VolumeFrontendBlockDev), "spec.frontend")

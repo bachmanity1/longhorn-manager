@@ -2498,7 +2498,8 @@ func GetBinaryClientForEngine(e *longhorn.Engine, engines engineapi.EngineClient
 		err = errors.Wrapf(err, "cannot get client for engine %v", e.Name)
 	}()
 
-	if types.IsDataEngineV2(e.Spec.DataEngine) || types.IsDataEngineLocal(e.Spec.DataEngine) {
+	// An engine without an engine image has no engine binary.
+	if !dataengine.CapabilitiesOf(e.Spec.DataEngine).EngineImage {
 		return nil, nil
 	}
 

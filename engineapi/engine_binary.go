@@ -5,8 +5,8 @@ import (
 
 	"github.com/cockroachdb/errors"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
-	"github.com/longhorn/longhorn-manager/types"
 
 	longhorn "github.com/longhorn/longhorn-manager/k8s/pkg/apis/longhorn/v1beta2"
 )
@@ -30,14 +30,17 @@ func GetEngineBinaryClient(ds *datastore.DataStore, volumeName, nodeID string) (
 	for _, e = range es {
 		break
 	}
-	if types.IsDataEngineV2(e.Spec.DataEngine) {
-		return nil, nil
+	caps := dataengine.CapabilitiesOf(e.Spec.DataEngine)
+	// Without an engine process there is no engine API at all, so answer the
+	// legacy volume actions, e.g. snapshotCreate and snapshotList, with a
+	// clear rejection instead of dialing an empty address.
+	if !caps.EngineProcess {
+		return nil, fmt.Errorf("volume %v uses the %v data engine, which does not support snapshot or other engine operations yet", volumeName, e.Spec.DataEngine)
 	}
-	// A local engine runs no engine binary API at all, so answer the legacy
-	// volume actions, e.g. snapshotCreate and snapshotList, with a clear
-	// rejection instead of dialing an empty address.
-	if types.IsDataEngineLocal(e.Spec.DataEngine) {
-		return nil, fmt.Errorf("volume %v uses the local data engine, which does not support snapshot or other engine operations yet", volumeName)
+	// An engine that runs from the instance manager image has no engine
+	// binary; callers handle the nil client.
+	if !caps.EngineImage {
+		return nil, nil
 	}
 	if e.Status.CurrentState != longhorn.InstanceStateRunning {
 		return nil, fmt.Errorf("engine is not running")

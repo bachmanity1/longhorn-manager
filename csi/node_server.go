@@ -33,6 +33,7 @@ import (
 	lhtypes "github.com/longhorn/go-common-libs/types"
 
 	"github.com/longhorn/longhorn-manager/csi/crypto"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/types"
 
@@ -192,7 +193,7 @@ func (ns *NodeServer) NodePublishVolume(ctx context.Context, req *csi.NodePublis
 	}
 
 	// Check volume attachment status
-	if types.IsDataEngineV1(longhorn.DataEngineType(volume.DataEngine)) || types.IsDataEngineLocal(longhorn.DataEngineType(volume.DataEngine)) {
+	if dataengine.CapabilitiesOf(longhorn.DataEngineType(volume.DataEngine)).BlockDeviceEndpoint {
 		if volume.State != string(longhorn.VolumeStateAttached) || volume.Controllers[0].Endpoint == "" {
 			log.WithField("state", volume.State).Infof("Volume %v hasn't been attached yet, unmounting potential mount point %v", volumeID, targetPath)
 			if err := unmount(targetPath, mounter); err != nil {
@@ -662,16 +663,17 @@ func (ns *NodeServer) NodeStageVolume(ctx context.Context, req *csi.NodeStageVol
 	}
 
 	// Check volume attachment status
+	hasBlockDeviceEndpoint := dataengine.CapabilitiesOf(longhorn.DataEngineType(volume.DataEngine)).BlockDeviceEndpoint
 	v2DevicePath := ""
-	if types.IsDataEngineV2(longhorn.DataEngineType(volume.DataEngine)) {
+	if !hasBlockDeviceEndpoint {
 		v2DevicePath, err = getV2VolumeEndpointForNode(volume, ns.nodeID)
 		if err != nil {
 			log.WithError(err).Warnf("Volume %v does not have a ready v2 engine frontend on node %v", volumeID, ns.nodeID)
 		}
 	}
 	if volume.State != string(longhorn.VolumeStateAttached) ||
-		((types.IsDataEngineV1(longhorn.DataEngineType(volume.DataEngine)) || types.IsDataEngineLocal(longhorn.DataEngineType(volume.DataEngine))) && volume.Controllers[0].Endpoint == "") ||
-		(types.IsDataEngineV2(longhorn.DataEngineType(volume.DataEngine)) && v2DevicePath == "") {
+		(hasBlockDeviceEndpoint && volume.Controllers[0].Endpoint == "") ||
+		(!hasBlockDeviceEndpoint && v2DevicePath == "") {
 		log.Infof("Volume %v hasn't been attached yet, unmounting potential mount point %v", volumeID, stagingTargetPath)
 		if err := unmount(stagingTargetPath, mounter); err != nil {
 			log.WithError(err).Warnf("Failed to unmount stagingTargetPath %v", stagingTargetPath)
@@ -718,7 +720,7 @@ func (ns *NodeServer) NodeStageVolume(ctx context.Context, req *csi.NodeStageVol
 	}
 
 	devicePath := volume.Controllers[0].Endpoint
-	if types.IsDataEngineV2(longhorn.DataEngineType(volume.DataEngine)) {
+	if !hasBlockDeviceEndpoint {
 		devicePath = v2DevicePath
 	}
 
@@ -1120,7 +1122,7 @@ func (ns *NodeServer) NodeExpandVolume(ctx context.Context, req *csi.NodeExpandV
 
 	isBlockVolume := volumeCapability.GetBlock() != nil
 	devicePath := volume.Controllers[0].Endpoint
-	if types.IsDataEngineV2(longhorn.DataEngineType(volume.DataEngine)) {
+	if !dataengine.CapabilitiesOf(longhorn.DataEngineType(volume.DataEngine)).BlockDeviceEndpoint {
 		devicePath, err = getV2VolumeEndpointForNode(volume, ns.nodeID)
 		if err != nil {
 			return nil, status.Error(codes.FailedPrecondition, err.Error())

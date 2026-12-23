@@ -14,6 +14,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
 
@@ -129,23 +130,38 @@ func snapshotCRsToNames(snapshotCRs []longhornclient.SnapshotCR) []string {
 }
 
 // filterVolumesForJob appends the names of eligible volumes not already in filterNames.
-func filterVolumesForJob(allowDetached bool, volumes []longhorn.Volume, filterNames *[]string) {
+func filterVolumesForJob(task longhorn.RecurringJobType, allowDetached bool, volumes []longhorn.Volume, filterNames *[]string) {
 	for _, volume := range volumes {
 		// skip duplicates
 		if util.Contains(*filterNames, volume.Name) {
 			continue
 		}
 
-		if isVolumeEligibleForJob(allowDetached, &volume) {
+		if isVolumeEligibleForJob(task, allowDetached, &volume) {
 			*filterNames = append(*filterNames, volume.Name)
 		}
 	}
 }
 
-// isVolumeEligibleForJob reports whether a recurring job can run on the volume: it must
-// not be restoring from a backup, a local data engine volume, on standby or faulted,
-// and must be attached unless allowDetached is set. It logs the reason when the volume is skipped.
-func isVolumeEligibleForJob(allowDetached bool, volume *longhorn.Volume) bool {
+// taskSupported reports whether the engine's capabilities cover what the task
+// ultimately does: a snapshot, a backup on top of one, or a filesystem trim.
+func taskSupported(task longhorn.RecurringJobType, caps dataengine.Capabilities) bool {
+	switch task {
+	case longhorn.RecurringJobTypeBackup, longhorn.RecurringJobTypeBackupForceCreate:
+		return caps.Snapshot && caps.Backup
+	case longhorn.RecurringJobTypeFilesystemTrim:
+		return caps.FilesystemTrim
+	default:
+		// The snapshot task family, snapshot groups included.
+		return caps.Snapshot
+	}
+}
+
+// isVolumeEligibleForJob reports whether the job's task can run on the volume: the
+// volume's engine must support what the task does, and the volume must not be
+// restoring from a backup, on standby or faulted, and must be attached unless
+// allowDetached is set. It logs the reason when the volume is skipped.
+func isVolumeEligibleForJob(task longhorn.RecurringJobType, allowDetached bool, volume *longhorn.Volume) bool {
 	logger := logrus.StandardLogger()
 
 	if volume.Status.RestoreRequired {
@@ -153,11 +169,10 @@ func isVolumeEligibleForJob(allowDetached bool, volume *longhorn.Volume) bool {
 		return false
 	}
 
-	// The local data engine does not support snapshots, backups, or
-	// filesystem trim yet; the webhooks and the volume manager reject
-	// them.
-	if types.IsDataEngineLocal(volume.Spec.DataEngine) {
-		logger.Infof("Skip job for local data engine volume %v", volume.Name)
+	// Every recurring job ends in a snapshot, a backup, or a filesystem trim;
+	// skip volumes whose engine does not support what this task does.
+	if !taskSupported(task, dataengine.CapabilitiesOf(volume.Spec.DataEngine)) {
+		logger.Infof("Skip %v job for %v data engine volume %v", task, volume.Spec.DataEngine, volume.Name)
 		return false
 	}
 

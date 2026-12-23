@@ -7,6 +7,7 @@ import (
 
 	admissionregv1 "k8s.io/api/admissionregistration/v1"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
@@ -90,7 +91,7 @@ func (b *backupValidator) Create(request *admission.Request, newObj runtime.Obje
 		if err != nil {
 			return werror.NewInvalidError(fmt.Sprintf("volume %v is invalid", snapshot), "")
 		}
-		if err := validateLocalVolumeBackup(volume); err != nil {
+		if err := validateBackupSupport(volume); err != nil {
 			return err
 		}
 		snapshotVolumeName := volume.Name
@@ -143,14 +144,14 @@ func (b *backupValidator) Update(request *admission.Request, oldObj runtime.Obje
 	return nil
 }
 
-// validateLocalVolumeBackup rejects backups of local data engine volumes until
+// validateBackupSupport rejects backups of volumes whose engine lacks them until
 // the engine implements them; otherwise the Backup CR would be created and
 // retry against an instance manager that answers Unimplemented.
-func validateLocalVolumeBackup(volume *longhorn.Volume) error {
-	if !types.IsDataEngineLocal(volume.Spec.DataEngine) {
+func validateBackupSupport(volume *longhorn.Volume) error {
+	if dataengine.CapabilitiesOf(volume.Spec.DataEngine).Backup {
 		return nil
 	}
-	return werror.NewInvalidError(fmt.Sprintf("backups are not supported for local data engine volume %v yet", volume.Name), "spec.snapshotName")
+	return werror.NewInvalidError(fmt.Sprintf("backups are not supported for %v data engine volume %v yet", volume.Spec.DataEngine, volume.Name), "spec.snapshotName")
 }
 
 func (b *backupValidator) validateBackupBlockSize(backup *longhorn.Backup, allowInvalid bool) error {

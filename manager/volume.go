@@ -790,10 +790,8 @@ func (m *VolumeManager) TrimFilesystem(name string) (v *longhorn.Volume, err err
 		return nil, err
 	}
 
-	// A local volume is mounted from its device-mapper device, not from
-	// /dev/longhorn/<volume>, so the mount point lookup below cannot find it.
-	if types.IsDataEngineLocal(v.Spec.DataEngine) {
-		return nil, fmt.Errorf("filesystem trim is not supported for local data engine volumes yet")
+	if !dataengine.CapabilitiesOf(v.Spec.DataEngine).FilesystemTrim {
+		return nil, fmt.Errorf("filesystem trim is not supported for %v data engine volumes yet", v.Spec.DataEngine)
 	}
 
 	// Block mode volume does not support filesystem trim because Longhorn trims volume by fstrim command.
@@ -1500,7 +1498,7 @@ func (m *VolumeManager) restoreBackingImage(backupTargetName, biName, secret, se
 		dataEngine = string(longhorn.DataEngineTypeV1)
 	}
 
-	if longhorn.DataEngineType(dataEngine) != longhorn.DataEngineTypeV1 && longhorn.DataEngineType(dataEngine) != longhorn.DataEngineTypeV2 {
+	if !dataengine.CapabilitiesOf(longhorn.DataEngineType(dataEngine)).BackingImage {
 		return fmt.Errorf("invalid data engine type %v", dataEngine)
 	}
 

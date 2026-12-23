@@ -738,7 +738,7 @@ func TestValidateRestoreEncryption(t *testing.T) {
 	}
 }
 
-func TestValidateLocalVolume(t *testing.T) {
+func TestValidateDataEngineConstraints(t *testing.T) {
 	base := func() *longhorn.Volume {
 		return &longhorn.Volume{
 			Spec: longhorn.VolumeSpec{
@@ -756,7 +756,7 @@ func TestValidateLocalVolume(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "valid local volume", mutate: func(v *longhorn.Volume) {}},
-		{name: "non-local volume is ignored", mutate: func(v *longhorn.Volume) {
+		{name: "v1 volume passes the capability checks", mutate: func(v *longhorn.Volume) {
 			v.Spec.DataEngine = longhorn.DataEngineTypeV1
 			v.Spec.NumberOfReplicas = 3
 			v.Spec.DataLocality = longhorn.DataLocalityDisabled
@@ -768,6 +768,7 @@ func TestValidateLocalVolume(t *testing.T) {
 		{name: "encrypted", mutate: func(v *longhorn.Volume) { v.Spec.Encrypted = true }, wantErr: true},
 		{name: "backing image", mutate: func(v *longhorn.Volume) { v.Spec.BackingImage = "bi" }, wantErr: true},
 		{name: "from backup", mutate: func(v *longhorn.Volume) { v.Spec.FromBackup = "s3://backup" }, wantErr: true},
+		{name: "data source clone", mutate: func(v *longhorn.Volume) { v.Spec.DataSource = "vol-1" }, wantErr: true},
 		{name: "non-local volume may record thin", mutate: func(v *longhorn.Volume) {
 			v.Spec.DataEngine = longhorn.DataEngineTypeV1
 			v.Spec.NumberOfReplicas = 3
@@ -786,9 +787,9 @@ func TestValidateLocalVolume(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			v := base()
 			tc.mutate(v)
-			err := validateLocalVolume(v)
+			err := validateDataEngineConstraints(v)
 			if (err != nil) != tc.wantErr {
-				t.Fatalf("validateLocalVolume() error = %v, wantErr %v", err, tc.wantErr)
+				t.Fatalf("validateDataEngineConstraints() error = %v, wantErr %v", err, tc.wantErr)
 			}
 		})
 	}

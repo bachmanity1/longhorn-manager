@@ -10,6 +10,7 @@ import (
 
 	admissionregv1 "k8s.io/api/admissionregistration/v1"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
@@ -72,21 +73,21 @@ func (o *snapshotValidator) Create(request *admission.Request, newObj runtime.Ob
 	if types.IsLegacyLinkedCloneVolume(volume) {
 		return werror.NewInvalidError("cannot create snapshots for legacy linked-clone volumes", "spec.volume")
 	}
-	if err := validateLocalVolumeSnapshot(volume); err != nil {
+	if err := validateSnapshotSupport(volume); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-// validateLocalVolumeSnapshot rejects snapshots of local data engine volumes
+// validateSnapshotSupport rejects snapshots of volumes
 // until the engine implements them; otherwise the Snapshot CR would be created
 // and retry against an instance manager that answers Unimplemented.
-func validateLocalVolumeSnapshot(volume *longhorn.Volume) error {
-	if !types.IsDataEngineLocal(volume.Spec.DataEngine) {
+func validateSnapshotSupport(volume *longhorn.Volume) error {
+	if dataengine.CapabilitiesOf(volume.Spec.DataEngine).Snapshot {
 		return nil
 	}
-	return werror.NewInvalidError(fmt.Sprintf("snapshots are not supported for local data engine volume %v yet", volume.Name), "spec.volume")
+	return werror.NewInvalidError(fmt.Sprintf("snapshots are not supported for %v data engine volume %v yet", volume.Spec.DataEngine, volume.Name), "spec.volume")
 }
 
 func (o *snapshotValidator) Update(request *admission.Request, oldObj runtime.Object, newObj runtime.Object) error {

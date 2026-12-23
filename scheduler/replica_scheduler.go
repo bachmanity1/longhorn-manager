@@ -12,6 +12,7 @@ import (
 
 	"github.com/longhorn/go-common-libs/multierr"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
@@ -1407,18 +1408,16 @@ func (rcs *ReplicaScheduler) IsDiskEligibleForVolume(diskSpec longhorn.DiskSpec,
 		return false, longhorn.ErrorReplicaScheduleDiskUnavailable, "disk does not allow scheduling or eviction is requested"
 	}
 
-	// Validate disk type compatibility with the volume's data engine.
-	isV1EngineFilesystemDisk := types.IsDataEngineV1(volume.Spec.DataEngine) && diskSpec.Type == longhorn.DiskTypeFilesystem
-	isV2EngineBlockDisk := types.IsDataEngineV2(volume.Spec.DataEngine) && diskSpec.Type == longhorn.DiskTypeBlock
-	isLocalEngineLVMDisk := types.IsDataEngineLocal(volume.Spec.DataEngine) && diskSpec.Type == longhorn.DiskTypeLVM
-	if !isV1EngineFilesystemDisk && !isV2EngineBlockDisk && !isLocalEngineLVMDisk {
+	// The disk must be of the type that hosts this engine's replicas.
+	engine, knownEngine := dataengine.Get(volume.Spec.DataEngine)
+	if !knownEngine || diskSpec.Type != engine.DiskType() {
 		return false, longhorn.ErrorReplicaScheduleDiskUnavailable,
 			fmt.Sprintf("disk type %v is not compatible with data engine %v", diskSpec.Type, volume.Spec.DataEngine)
 	}
 
 	// A local volume allocates thick or thin LVs, and a disk's volume group
 	// holds LVs of its own immutable mode only.
-	if isLocalEngineLVMDisk {
+	if types.IsDataEngineLocal(volume.Spec.DataEngine) {
 		volumeMode := volume.Spec.ProvisioningMode
 		diskMode := diskSpec.ProvisioningMode
 		if volumeMode != diskMode {

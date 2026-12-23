@@ -365,7 +365,7 @@ func TestFilterVolumesForJobSkipsLocalVolumes(t *testing.T) {
 	}
 
 	filterNames := []string{}
-	filterVolumesForJob(false, volumes, &filterNames)
+	filterVolumesForJob(longhorn.RecurringJobTypeSnapshot, false, volumes, &filterNames)
 
 	assert.Equal(t, []string{"v1-volume"}, filterNames)
 }

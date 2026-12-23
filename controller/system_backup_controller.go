@@ -777,10 +777,9 @@ func (c *SystemBackupController) backupVolumesAlways(systemBackup *longhorn.Syst
 			continue
 		}
 
-		// The local data engine does not support snapshots or backups yet,
-		// and the snapshot webhook rejects them.
-		if types.IsDataEngineLocal(volume.Spec.DataEngine) {
-			c.logger.Infof("Skip backup for local data engine volume %v", volume.Name)
+		// The engine cannot back the volume up yet; the webhooks reject it.
+		if !dataengine.CapabilitiesOf(volume.Spec.DataEngine).Backup {
+			c.logger.Infof("Skip backup for %v data engine volume %v", volume.Spec.DataEngine, volume.Name)
 			continue
 		}
 
@@ -847,10 +846,9 @@ func (c *SystemBackupController) backupVolumesIfNotPresent(systemBackup *longhor
 			continue
 		}
 
-		// The local data engine does not support snapshots or backups yet,
-		// and the snapshot webhook rejects them.
-		if types.IsDataEngineLocal(volume.Spec.DataEngine) {
-			c.logger.Infof("Skip backup for local data engine volume %v", volume.Name)
+		// The engine cannot back the volume up yet; the webhooks reject it.
+		if !dataengine.CapabilitiesOf(volume.Spec.DataEngine).Backup {
+			c.logger.Infof("Skip backup for %v data engine volume %v", volume.Spec.DataEngine, volume.Name)
 			continue
 		}
 

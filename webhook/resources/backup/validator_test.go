@@ -124,7 +124,7 @@ func TestBackupValidatorUpdateBackupTargetLabel(t *testing.T) {
 	}
 }
 
-func TestValidateLocalVolumeBackup(t *testing.T) {
+func TestValidateBackupSupport(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		dataEngine longhorn.DataEngineType
@@ -136,9 +136,9 @@ func TestValidateLocalVolumeBackup(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := &longhorn.Volume{Spec: longhorn.VolumeSpec{DataEngine: tc.dataEngine}}
-			err := validateLocalVolumeBackup(v)
+			err := validateBackupSupport(v)
 			if (err != nil) != tc.wantErr {
-				t.Fatalf("validateLocalVolumeBackup() error = %v, wantErr %v", err, tc.wantErr)
+				t.Fatalf("validateBackupSupport() error = %v, wantErr %v", err, tc.wantErr)
 			}
 		})
 	}

@@ -100,11 +100,11 @@ func (v *volumeMutator) Create(request *admission.Request, newObj runtime.Object
 
 	if volume.Spec.NumberOfReplicas == 0 {
 		// EC (sharded) volumes require exactly one replica; fault tolerance comes from
-		// parity chunks, so the validator rejects any other count. Local volumes hold
-		// exactly one replica too, whatever the default replica count says, since the
-		// validator rejects any other count.
+		// parity chunks, so the validator rejects any other count. A single-replica
+		// engine holds exactly one replica too, whatever the default replica count
+		// says, since the validator rejects any other count.
 		numberOfReplicas := 1
-		if volume.Spec.DataLayout.Type != longhorn.VolumeDataLayoutTypeSharded && !types.IsDataEngineLocal(volume.Spec.DataEngine) {
+		if volume.Spec.DataLayout.Type != longhorn.VolumeDataLayoutTypeSharded && dataengine.CapabilitiesOf(volume.Spec.DataEngine).MultiReplica {
 			count, err := v.getDefaultReplicaCount(volume.Spec.DataEngine)
 			if err != nil {
 				return nil, werror.NewInvalidError(errors.Wrap(err, "failed to get valid number for setting default replica count").Error(), "")
@@ -482,8 +482,8 @@ func (v *volumeMutator) mutate(oldObj, newObj runtime.Object, moreLabels map[str
 	if volume.Spec.NodeSelector == nil {
 		patchOps = append(patchOps, `{"op": "replace", "path": "/spec/nodeSelector", "value": []}`)
 	}
-	if types.IsDataEngineLocal(volume.Spec.DataEngine) && volume.Spec.SnapshotDataIntegrity != longhorn.SnapshotDataIntegrityDisabled {
-		// Snapshot data integrity hashes engine snapshot data and is not supported by the local data engine.
+	if !dataengine.CapabilitiesOf(volume.Spec.DataEngine).Snapshot && volume.Spec.SnapshotDataIntegrity != longhorn.SnapshotDataIntegrityDisabled {
+		// Snapshot data integrity hashes snapshot data, so it needs an engine with snapshots.
 		patchOps = append(patchOps, fmt.Sprintf(`{"op": "replace", "path": "/spec/snapshotDataIntegrity", "value": "%s"}`, longhorn.SnapshotDataIntegrityDisabled))
 	} else if string(volume.Spec.SnapshotDataIntegrity) == "" {
 		patchOps = append(patchOps, fmt.Sprintf(`{"op": "replace", "path": "/spec/snapshotDataIntegrity", "value": "%s"}`, longhorn.SnapshotDataIntegrityIgnored))

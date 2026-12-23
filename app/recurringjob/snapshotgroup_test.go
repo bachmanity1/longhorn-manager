@@ -163,7 +163,7 @@ func TestNewSnapshotGroupJob(t *testing.T) {
 				assigned("vol-a", []map[string]string{jobLabel}),
 				assigned("vol-b", []map[string]string{jobLabel}, faulted),
 			},
-			wantErr: "faulted, restoring from backup, local data engine, legacy linked clone, or detached while that is not allowed",
+			wantErr: "faulted, restoring from backup, an engine without snapshots, legacy linked clone, or detached while that is not allowed",
 		},
 		{
 			name: "one assigned volume is restoring",
@@ -179,7 +179,7 @@ func TestNewSnapshotGroupJob(t *testing.T) {
 				assigned("vol-a", []map[string]string{jobLabel}),
 				assigned("vol-b", []map[string]string{jobLabel}, detached),
 			},
-			wantErr: "faulted, restoring from backup, local data engine, legacy linked clone, or detached while that is not allowed",
+			wantErr: "faulted, restoring from backup, an engine without snapshots, legacy linked clone, or detached while that is not allowed",
 		},
 		{
 			name:          "detached volume while detached jobs are allowed",
@@ -196,7 +196,7 @@ func TestNewSnapshotGroupJob(t *testing.T) {
 				assigned("vol-a", []map[string]string{jobLabel}, faulted),
 				assigned("vol-b", []map[string]string{jobLabel}, restoring),
 			},
-			wantErr: "faulted, restoring from backup, local data engine, legacy linked clone, or detached while that is not allowed",
+			wantErr: "faulted, restoring from backup, an engine without snapshots, legacy linked clone, or detached while that is not allowed",
 		},
 		{
 			name: "one assigned volume is a legacy linked clone",
@@ -205,7 +205,7 @@ func TestNewSnapshotGroupJob(t *testing.T) {
 				assigned("vol-b", []map[string]string{jobLabel}, legacyLinkedClone),
 			},
 			wantErr: fmt.Sprintf(
-				`volumes ["vol-b"] of recurring job %v cannot join a snapshot group: faulted, restoring from backup, local data engine, legacy linked clone, or detached while that is not allowed`, testRecurringJob),
+				`volumes ["vol-b"] of recurring job %v cannot join a snapshot group: faulted, restoring from backup, an engine without snapshots, legacy linked clone, or detached while that is not allowed`, testRecurringJob),
 		},
 		{
 			name:    "a lone legacy linked clone is reported as ineligible, not as no volumes",

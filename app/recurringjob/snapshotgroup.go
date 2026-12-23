@@ -155,11 +155,12 @@ func newSnapshotGroupJob(job *Job, recurringJob *longhorn.RecurringJob, runName 
 		return nil, fmt.Errorf("failed to resolve volumes assigned to recurring job %v: %w", job.name, err)
 	}
 	// A snapshot group is meant to be a consistent set. If any assigned volume is left out by
-	// isVolumeEligibleForJob (restoring, faulted, local data engine, or detached while that is not allowed),
-	// skip the run instead of creating a smaller group that would still report Ready.
+	// isVolumeEligibleForJob (restoring, faulted, an engine without snapshots, or detached while
+	// that is not allowed), skip the run instead of creating a smaller group that would still
+	// report Ready.
 	if len(ineligibleVols) != 0 {
 		return nil,
-			fmt.Errorf("%w: volumes %q of recurring job %v cannot join a snapshot group: faulted, restoring from backup, local data engine, legacy linked clone, or detached while that is not allowed",
+			fmt.Errorf("%w: volumes %q of recurring job %v cannot join a snapshot group: faulted, restoring from backup, an engine without snapshots, legacy linked clone, or detached while that is not allowed",
 				errRunRejected, ineligibleVols, job.name)
 	}
 	if len(volumes) == 0 || len(volumes) > types.SnapshotGroupMaxMemberCount {
@@ -256,7 +257,7 @@ func resolveSnapshotGroupVolumes(job *Job, recurringJob *longhorn.RecurringJob, 
 	var filteredVols []*longhorn.Volume
 	var ineligibleVols []string
 	for _, volume := range assignedVols {
-		if types.IsLegacyLinkedCloneVolume(volume) || !isVolumeEligibleForJob(allowDetached, volume) {
+		if types.IsLegacyLinkedCloneVolume(volume) || !isVolumeEligibleForJob(longhorn.RecurringJobTypeSnapshotGroup, allowDetached, volume) {
 			ineligibleVols = append(ineligibleVols, volume.Name)
 			continue
 		}
