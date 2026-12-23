@@ -8,10 +8,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/sirupsen/logrus"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/types"
-	"github.com/longhorn/longhorn-manager/util"
 
 	longhorn "github.com/longhorn/longhorn-manager/k8s/pkg/apis/longhorn/v1beta2"
 )
@@ -249,7 +249,7 @@ func (dc *DiskCollector) collectDiskStorage(ch chan<- prometheus.Metric) {
 		if types.IsDiskManagedByDiskService(disk.Spec.Type) {
 			diskServiceClient, initialized := diskServiceClients[disk.Spec.Type]
 			if !initialized {
-				dataEngine := util.GetDataEngineForDiskType(disk.Spec.Type)
+				dataEngine := dataengine.ForDiskType(disk.Spec.Type)
 				diskServiceClient, err = dc.getDiskServiceClient(dataEngine)
 				if err != nil {
 					dc.logger.WithError(err).WithField("dataEngine", dataEngine).Warn("Failed to get disk service client")

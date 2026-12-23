@@ -20,6 +20,7 @@ import (
 	lhtypes "github.com/longhorn/go-common-libs/types"
 	spdkdisk "github.com/longhorn/longhorn-spdk-engine/pkg/spdk"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/types"
@@ -258,7 +259,7 @@ func (m *DiskMonitor) collectDiskData(node *longhorn.Node) map[string]*Collected
 	}()
 
 	for diskName, disk := range node.Spec.Disks {
-		dataEngine := util.GetDataEngineForDiskType(disk.Type)
+		dataEngine := dataengine.ForDiskType(disk.Type)
 		diskServiceClient := diskServiceClients[dataEngine]
 		orphanedReplicaDataStores := map[string]string{}
 		nodeOrDiskEvicted := isNodeOrDiskEvicted(node, disk)

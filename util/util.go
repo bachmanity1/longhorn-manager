@@ -891,17 +891,6 @@ func WaitForResourceDeletion(kubeClient *clientset.Clientset, name, namespace, r
 	return fmt.Errorf("foreground deletion of %s %s timed out", resource, name)
 }
 
-func GetDataEngineForDiskType(diskType longhorn.DiskType) longhorn.DataEngineType {
-	switch diskType {
-	case longhorn.DiskTypeBlock:
-		return longhorn.DataEngineTypeV2
-	case longhorn.DiskTypeLVM:
-		return longhorn.DataEngineTypeLocal
-	default:
-		return longhorn.DataEngineTypeV1
-	}
-}
-
 // GetDataContentFromYAML unmarshals the data content YAML data into a map
 func GetDataContentFromYAML(configMapYAMLData []byte) (map[string]string, error) {
 	customizedDataMap := map[string]string{}

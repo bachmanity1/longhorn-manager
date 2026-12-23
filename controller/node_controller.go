@@ -29,6 +29,7 @@ import (
 	"github.com/longhorn/go-common-libs/multierr"
 
 	"github.com/longhorn/longhorn-manager/constant"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/scheduler"
@@ -1941,7 +1942,7 @@ func (nc *NodeController) alignDiskSpecAndStatus(node *longhorn.Node) {
 func (nc *NodeController) deleteDisk(nodeName string, diskType longhorn.DiskType, diskName, diskUUID, diskPath, diskDriver string) error {
 	nc.logger.Infof("Deleting disk %v with diskUUID %v", diskName, diskUUID)
 
-	dataEngine := util.GetDataEngineForDiskType(diskType)
+	dataEngine := dataengine.ForDiskType(diskType)
 
 	// use nodeName instead of nc.controllerID to get the instance manager
 	// allow to delete the non-own node disks
