@@ -17,6 +17,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/longhorn/longhorn-manager/controller"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/scheduler"
@@ -817,9 +818,9 @@ func (m *VolumeManager) TrimFilesystem(name string) (v *longhorn.Volume, err err
 		return nil, fmt.Errorf("volume frontend is disabled")
 	}
 
-	// Blocks degraded v2 volume from being trimmed to maintain reliable volume
-	// head size for failed usable replica candidate selection.
-	if types.IsDataEngineV2(v.Spec.DataEngine) {
+	// A degraded volume is not trimmed when the engine needs a reliable
+	// volume head size to pick usable failed replica candidates.
+	if !dataengine.CapabilitiesOf(v.Spec.DataEngine).TrimWhileDegraded {
 		if v.Status.Robustness == longhorn.VolumeRobustnessDegraded {
 			return nil, fmt.Errorf("volume is degraded")
 		}
@@ -967,7 +968,7 @@ func (m *VolumeManager) EngineUpgrade(volumeName, image string) (v *longhorn.Vol
 		return nil, err
 	}
 
-	if types.IsDataEngineV2(v.Spec.DataEngine) || types.IsDataEngineLocal(v.Spec.DataEngine) {
+	if !dataengine.CapabilitiesOf(v.Spec.DataEngine).EngineImage {
 		return nil, fmt.Errorf("cannot upgrade engine for volume %v using image %v because the volume is using data engine %v", volumeName, image, v.Spec.DataEngine)
 	}
 

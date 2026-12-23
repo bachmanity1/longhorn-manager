@@ -18,6 +18,7 @@ import (
 
 	lhns "github.com/longhorn/go-common-libs/ns"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/util"
 
 	longhorn "github.com/longhorn/longhorn-manager/k8s/pkg/apis/longhorn/v1beta2"
@@ -1304,6 +1305,11 @@ func ValidateBackupCompressionMethod(method string) error {
 }
 
 func ValidateUnmapMarkSnapChainRemoved(dataEngine longhorn.DataEngineType, unmapValue longhorn.UnmapMarkSnapChainRemoved) error {
+	// Only v2 insists on the one value it supports. The local engine keeps
+	// the field disabled too, but the CSI plugin validates storage class
+	// parameters before any mutator rewrites them, so rejecting the other
+	// values here would break provisioning with storage classes that carry
+	// them.
 	if IsDataEngineV2(dataEngine) {
 		if unmapValue != longhorn.UnmapMarkSnapChainRemovedDisabled {
 			return fmt.Errorf("invalid UnmapMarkSnapChainRemoved setting: %v", unmapValue)
@@ -1428,7 +1434,7 @@ func ValidateReplicaRebuildingBandwidthLimit(dataEengine longhorn.DataEngineType
 		return nil
 	}
 
-	if IsDataEngineV2(dataEengine) {
+	if dataengine.CapabilitiesOf(dataEengine).RebuildQoS {
 		return nil
 	}
 

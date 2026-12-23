@@ -22,6 +22,7 @@ import (
 
 	lhtypes "github.com/longhorn/go-common-libs/types"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 
@@ -309,7 +310,7 @@ func listNodesAbleToRunVolume(ds *datastore.DataStore, vol *longhorn.Volume) (ma
 	if image == "" {
 		image = vol.Spec.Image
 	}
-	if !types.IsDataEngineV1(vol.Spec.DataEngine) || image == "" {
+	if !dataengine.CapabilitiesOf(vol.Spec.DataEngine).EngineImage || image == "" {
 		return attachableNodes, nil
 	}
 

@@ -975,8 +975,8 @@ func validateUblkNumberOfQueue(n int) error {
 }
 
 func (v *volumeValidator) canDisableRevisionCounter(image string, dataEngine longhorn.DataEngineType) (bool, error) {
-	if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
-		// v2 and local volumes do not have a revision counter
+	if !dataengine.CapabilitiesOf(dataEngine).RevisionCounter {
+		// The engine keeps no revision counter, so there is nothing to disable.
 		return true, nil
 	}
 
@@ -1337,7 +1337,7 @@ func validateDataLayout(dataEngine longhorn.DataEngineType, layout longhorn.Volu
 			return fmt.Errorf("spec.dataLayout.mode %v is not valid for non-sharded volumes", layout.Mode)
 		}
 	case longhorn.VolumeDataLayoutTypeSharded:
-		if !types.IsDataEngineV2(dataEngine) {
+		if !dataengine.CapabilitiesOf(dataEngine).ShardedDataLayout {
 			return fmt.Errorf("sharded data layout requires V2 data engine")
 		}
 		if layout.Mode != longhorn.VolumeDataLayoutModeErasureCoding {

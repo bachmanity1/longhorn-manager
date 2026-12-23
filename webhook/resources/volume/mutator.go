@@ -13,6 +13,7 @@ import (
 
 	"github.com/longhorn/backupstore"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
@@ -315,17 +316,18 @@ func (v *volumeMutator) Create(request *admission.Request, newObj runtime.Object
 	}
 	patchOps = append(patchOps, fmt.Sprintf(`{"op": "replace", "path": "/spec/size", "value": "%v"}`, strconv.FormatInt(newSize, 10)))
 
-	// Mutate the image to the default one. V2 and local volumes use the
-	// implementation bundled in the instance manager image.
+	// Mutate the image to the default one. An engine without an engine image
+	// is bundled in the instance manager image.
+	usesEngineImage := dataengine.CapabilitiesOf(volume.Spec.DataEngine).EngineImage
 	defaultImageSetting := types.SettingNameDefaultEngineImage
-	if types.IsDataEngineV2(volume.Spec.DataEngine) || types.IsDataEngineLocal(volume.Spec.DataEngine) {
+	if !usesEngineImage {
 		defaultImageSetting = types.SettingNameDefaultInstanceManagerImage
 	}
 	defaultImage, _ := v.ds.GetSettingValueExisted(defaultImageSetting)
 	if defaultImage == "" {
 		return nil, werror.NewInvalidError(fmt.Sprintf("invalid empty setting %s", defaultImageSetting), "")
 	}
-	if types.IsDataEngineV2(volume.Spec.DataEngine) || types.IsDataEngineLocal(volume.Spec.DataEngine) {
+	if !usesEngineImage {
 		activeInstanceManagerImage, err := v.getActiveInstanceManagerImage(volume.Spec.DataEngine, defaultImage)
 		if err != nil {
 			return nil, werror.NewInvalidError(fmt.Sprintf("failed to get active instance manager image for volume %v: %v", name, err), "")
@@ -489,8 +491,8 @@ func (v *volumeMutator) mutate(oldObj, newObj runtime.Object, moreLabels map[str
 	if string(volume.Spec.RestoreVolumeRecurringJob) == "" {
 		patchOps = append(patchOps, fmt.Sprintf(`{"op": "replace", "path": "/spec/restoreVolumeRecurringJob", "value": "%s"}`, longhorn.RestoreVolumeRecurringJobDefault))
 	}
-	if types.IsDataEngineV2(volume.Spec.DataEngine) || types.IsDataEngineLocal(volume.Spec.DataEngine) {
-		// The field is meaningful only for v1 volumes.
+	if !dataengine.CapabilitiesOf(volume.Spec.DataEngine).SnapshotChainUnmap {
+		// The field is meaningful only for engines that unmap the chain.
 		patchOps = append(patchOps, fmt.Sprintf(`{"op": "replace", "path": "/spec/unmapMarkSnapChainRemoved", "value": "%s"}`, longhorn.UnmapMarkSnapChainRemovedDisabled))
 	} else {
 		if volume.Spec.UnmapMarkSnapChainRemoved == "" {

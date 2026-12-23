@@ -10,6 +10,7 @@ import (
 
 	spdktypes "github.com/longhorn/go-spdk-helper/pkg/spdk/types"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/webhook/admission"
@@ -66,7 +67,7 @@ func (v *shardGroupValidator) Create(request *admission.Request, newObj runtime.
 		return werror.NewInternalError(fmt.Sprintf("failed to get volume %v for ShardGroup %v: %v", sg.Spec.VolumeName, sg.Name, err))
 	}
 
-	if !types.IsDataEngineV2(vol.Spec.DataEngine) {
+	if !dataengine.CapabilitiesOf(vol.Spec.DataEngine).ShardedDataLayout {
 		return werror.NewInvalidError(fmt.Sprintf("ShardGroup %v requires a v2 data engine volume, got %v", sg.Name, vol.Spec.DataEngine), "spec.volumeName")
 	}
 

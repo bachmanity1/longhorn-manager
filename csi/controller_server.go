@@ -27,6 +27,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
@@ -815,6 +816,11 @@ func (cs *ControllerServer) GetCapacity(ctx context.Context, req *csi.GetCapacit
 	if dataEngineType, ok := scParameters["dataEngine"]; ok {
 		dataEngine = longhorn.DataEngineType(dataEngineType)
 	}
+	de, knownEngine := dataengine.Get(dataEngine)
+	if dataEngine == "" {
+		// An explicitly empty parameter matched no disk before; keep that.
+		knownEngine = false
+	}
 	// Only the local engine consumes the provisioning mode, so the parameter
 	// is not even validated for the others.
 	scProvisioningMode := types.DefaultLocalDataEngineProvisioningMode
@@ -870,10 +876,8 @@ func (cs *ControllerServer) GetCapacity(ctx context.Context, req *csi.GetCapacit
 			storageSchedulable = max(storageSchedulable, 0)
 			// A local volume only schedules onto lvm disks of the storage
 			// class's provisioning mode, so only their capacity counts.
-			validDisk := (dataEngine == longhorn.DataEngineTypeV1 && diskStatus.Type == longhorn.DiskTypeFilesystem) ||
-				(dataEngine == longhorn.DataEngineTypeV2 && diskStatus.Type == longhorn.DiskTypeBlock) ||
-				(dataEngine == longhorn.DataEngineTypeLocal && diskStatus.Type == longhorn.DiskTypeLVM &&
-					diskSpec.ProvisioningMode == scProvisioningMode)
+			validDisk := knownEngine && diskStatus.Type == de.DiskType() &&
+				(dataEngine != longhorn.DataEngineTypeLocal || diskSpec.ProvisioningMode == scProvisioningMode)
 
 			if validDisk {
 				maximumVolumeSize = max(maximumVolumeSize, storageSchedulable)

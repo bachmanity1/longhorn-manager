@@ -27,6 +27,7 @@ import (
 	clientset "k8s.io/client-go/kubernetes"
 	v1core "k8s.io/client-go/kubernetes/typed/core/v1"
 
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/datastore"
 	"github.com/longhorn/longhorn-manager/engineapi"
 	"github.com/longhorn/longhorn-manager/types"
@@ -526,9 +527,9 @@ func (ic *EngineImageController) getVolumesForEngineImageUpgrading(volumes map[s
 	inProgress = make(map[string][]*longhorn.Volume)
 
 	for _, v := range volumes {
-		// V2 and local volumes are upgraded with the instance manager, not the
-		// engine image.
-		if types.IsDataEngineV2(v.Spec.DataEngine) || types.IsDataEngineLocal(v.Spec.DataEngine) {
+		// Volumes of an engine without an engine image are upgraded with
+		// the instance manager instead.
+		if !dataengine.CapabilitiesOf(v.Spec.DataEngine).EngineImage {
 			continue
 		}
 		if isV1VolumeUpgrading(v) {

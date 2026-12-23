@@ -36,6 +36,7 @@ import (
 	lhutils "github.com/longhorn/go-common-libs/utils"
 
 	"github.com/longhorn/longhorn-manager/csi/crypto"
+	"github.com/longhorn/longhorn-manager/dataengine"
 	"github.com/longhorn/longhorn-manager/hookexecutor/snapshothook"
 	"github.com/longhorn/longhorn-manager/types"
 	"github.com/longhorn/longhorn-manager/util"
@@ -3004,7 +3005,7 @@ func (s *DataStore) ListEngineImages() (map[string]*longhorn.EngineImage, error)
 }
 
 func (s *DataStore) CheckDataEngineImageCompatiblityByImage(image string, dataEngine longhorn.DataEngineType) error {
-	if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
+	if !dataengine.CapabilitiesOf(dataEngine).EngineImage {
 		return nil
 	}
 
@@ -3058,7 +3059,7 @@ func (s *DataStore) CheckEngineImageReadiness(image string, nodes ...string) (is
 }
 
 func (s *DataStore) CheckDataEngineImageReadiness(image string, dataEngine longhorn.DataEngineType, nodes ...string) (isReady bool, err error) {
-	if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
+	if !dataengine.CapabilitiesOf(dataEngine).EngineImage {
 		if len(nodes) == 0 {
 			return false, nil
 		}
@@ -3082,7 +3083,7 @@ func (s *DataStore) IsDataEngineImageReady(image, volumeName, nodeID string, dat
 	}
 
 	if !isReady || dataLocality == longhorn.DataLocalityStrictLocal || dataLocality == longhorn.DataLocalityBestEffort ||
-		types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
+		!dataengine.CapabilitiesOf(dataEngine).EngineImage {
 		return isReady, nil
 	}
 
@@ -4143,14 +4144,7 @@ func (s *DataStore) GetReadyNodeDiskForBackingImage(backingImage *longhorn.Backi
 			if !types.IsSelectorsInTags(diskSpec.Tags, backingImage.Spec.DiskSelector, allowEmptyDiskSelectorVolume) {
 				continue
 			}
-			expectedDiskType := longhorn.DiskTypeFilesystem
-			switch {
-			case types.IsDataEngineV2(dataEngine):
-				expectedDiskType = longhorn.DiskTypeBlock
-			case types.IsDataEngineLocal(dataEngine):
-				expectedDiskType = longhorn.DiskTypeLVM
-			}
-			if diskSpec.Type != expectedDiskType {
+			if de, ok := dataengine.Get(dataEngine); !ok || diskSpec.Type != de.DiskType() {
 				continue
 			}
 			if _, exists := backingImage.Spec.DiskFileSpecMap[diskStatus.DiskUUID]; exists {
@@ -5218,7 +5212,7 @@ func (s *DataStore) CheckInstanceManagersReadiness(dataEngine longhorn.DataEngin
 	for _, node := range nodes {
 		var instanceManager *longhorn.InstanceManager
 
-		if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
+		if dataengine.CapabilitiesOf(dataEngine).SingleActiveInstanceManager {
 			instanceManager, err = s.GetRunningInstanceManagerByNodeRO(node, dataEngine)
 		} else {
 			instanceManager, err = s.GetDefaultInstanceManagerByNodeRO(node, dataEngine)
@@ -5320,9 +5314,9 @@ func (s *DataStore) GetInstanceManagerByInstanceRO(obj interface{}) (*longhorn.I
 }
 
 func (s *DataStore) listInstanceManagers(nodeID string, dataEngine longhorn.DataEngineType) (imMap map[string]*longhorn.InstanceManager, err error) {
-	if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
-		// V2 and local data engines use the implementation bundled in the active
-		// instance manager image, so use spec.image as the instance manager image instead.
+	if dataengine.CapabilitiesOf(dataEngine).SingleActiveInstanceManager {
+		// These engines are bundled in the active instance manager image, so
+		// use spec.image as the instance manager image instead.
 		imMap, err = s.ListInstanceManagersByNodeRO(nodeID, longhorn.InstanceManagerTypeAllInOne, dataEngine)
 		if err != nil {
 			return nil, fmt.Errorf("failed to list all instance managers for node %v: %w", nodeID, err)
@@ -5354,8 +5348,8 @@ func filterInstanceManagers(nodeID string, dataEngine longhorn.DataEngineType, i
 		}
 	}
 
-	// V2 and local data engines each have only one active instance manager image.
-	if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
+	// An engine with a single active instance manager picks the running one.
+	if dataengine.CapabilitiesOf(dataEngine).SingleActiveInstanceManager {
 		return findRunningInstanceManager(imMap)
 	}
 
@@ -5620,9 +5614,8 @@ func (s *DataStore) GetEngineImageCLIAPIVersion(imageName string) (int, error) {
 
 // GetDataEngineImageCLIAPIVersion get engine or instance manager image for the given name and returns the CLIAPIVersion
 func (s *DataStore) GetDataEngineImageCLIAPIVersion(imageName string, dataEngine longhorn.DataEngineType) (int, error) {
-	// A V2 or local instance may not report an image before its instance
-	// manager image is confirmed.
-	if types.IsDataEngineV2(dataEngine) || types.IsDataEngineLocal(dataEngine) {
+	// An engine without an engine image has no CLI API version to report.
+	if !dataengine.CapabilitiesOf(dataEngine).EngineImage {
 		return 0, nil
 	}
 
@@ -8131,7 +8124,7 @@ func (s *DataStore) GetRunningInstanceManagerByNodeRO(node string, dataEngine lo
 }
 
 func (s *DataStore) GetFreezeFilesystemForSnapshotSetting(volumeName string, dataEngine longhorn.DataEngineType) (bool, error) {
-	if types.IsDataEngineV2(dataEngine) {
+	if !dataengine.CapabilitiesOf(dataEngine).FilesystemFreeze {
 		return false, nil
 	}
 
